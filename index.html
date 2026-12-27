@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>繁星若尘：霓虹逃亡 · NEON EXILE</title>
+<style>
+  :root{
+    --cyan:#00f0ff; --pink:#ff2a6d; --purple:#b14aed; --yellow:#ffe600; --green:#39ff88;
+    --ink:#050510;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{width:100%;height:100%;overflow:hidden;background:#02030a;}
+  body{font-family:"Courier New","PingFang SC","Microsoft YaHei",monospace;color:#eaf6ff;
+    display:flex;align-items:center;justify-content:center;}
+
+  /* 视口自适应容器 */
+  #wrap{position:relative;width:1000px;height:640px;transform-origin:center center;}
+  #stage{position:absolute;inset:0;border:1px solid rgba(0,240,255,.35);
+    box-shadow:0 0 60px rgba(0,240,255,.18),inset 0 0 60px rgba(10,5,30,.6);overflow:hidden;background:#05060f;}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block;}
+  #gameCanvas{z-index:2;}
+  #bgCanvas{z-index:1;}
+  .scanlines{position:absolute;inset:0;z-index:20;pointer-events:none;
+    background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0,rgba(0,0,0,.16) 1px,transparent 1px,transparent 3px);
+    mix-blend-mode:overlay;opacity:.45;}
+
+  /* HUD */
+  #hud{position:absolute;top:0;left:0;right:0;z-index:15;padding:10px 18px;display:flex;gap:18px;
+    align-items:center;background:linear-gradient(180deg,rgba(4,8,22,.92),rgba(4,8,22,0));
+    font-size:12px;letter-spacing:1px;}
+  #hud .cell{display:flex;align-items:center;gap:8px;}
+  #hud .lab{color:#7f96bd;}
+  .bar{width:130px;height:9px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);position:relative;}
+  .bar>i{display:block;height:100%;width:100%;transition:width .15s;}
+  #hud .stageName{margin-left:auto;color:var(--cyan);font-weight:bold;}
+  .hidden{display:none !important;}
+
+  /* 覆盖层通用 */
+  .overlay{position:absolute;inset:0;z-index:12;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;padding:34px 60px;
+    background:radial-gradient(ellipse at 50% 40%,rgba(10,8,32,.72),rgba(3,4,14,.94));}
+
+  /* 首页 */
+  #home .sys{position:absolute;top:14px;left:18px;right:18px;display:flex;justify-content:space-between;
+    font-size:11px;letter-spacing:2px;color:var(--cyan);}
+  #home .sys .right{color:#8fa6c8;}
+  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--pink);
+    box-shadow:0 0 10px var(--pink);margin-right:7px;animation:pulse 1.6s infinite;}
+  @keyframes pulse{50%{opacity:.25}}
+  .kicker{font-size:11px;letter-spacing:6px;color:var(--pink);border:1px solid rgba(255,42,109,.5);
+    padding:5px 15px;margin-bottom:18px;background:rgba(255,42,109,.06);}
+  .title{position:relative;font-size:82px;font-weight:900;letter-spacing:8px;line-height:1;
+    background:linear-gradient(180deg,#fff 0%,#bfefff 42%,var(--cyan) 62%,var(--purple) 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 16px rgba(0,240,255,.5));}
+  .title::before,.title::after{content:attr(data-text);position:absolute;left:0;right:0;top:0;
+    -webkit-background-clip:text;background-clip:text;color:transparent;opacity:.85;}
+  .title::before{background:linear-gradient(var(--pink),var(--pink));animation:g1 3.4s infinite steps(2);}
+  .title::after{background:linear-gradient(var(--cyan),var(--cyan));animation:g2 2.7s infinite steps(2);}
+  @keyframes g1{0%,92%{clip-path:inset(0 0 100% 0)}93%{clip-path:inset(12% 0 60% 0);transform:translateX(-4px)}95%{clip-path:inset(70% 0 10% 0);transform:translateX(4px)}97%{clip-path:inset(0 0 100% 0)}}
+  @keyframes g2{0%,90%{clip-path:inset(0 0 100% 0)}91%{clip-path:inset(42% 0 40% 0);transform:translateX(5px)}94%{clip-path:inset(0 0 100% 0)}}
+  .en{margin-top:6px;font-size:15px;letter-spacing:14px;color:#9fb6d8;}
+  .brief{margin-top:22px;max-width:640px;font-size:13px;line-height:1.9;color:#b9c9e4;}
+  .brief b{color:var(--yellow);}
+  .btn{cursor:pointer;font-family:inherit;font-size:15px;font-weight:800;letter-spacing:2px;
+    padding:13px 32px;border:none;color:#04121a;
+    background:linear-gradient(135deg,var(--cyan),#6ffff7);
+    clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
+    box-shadow:0 0 22px rgba(0,240,255,.45);transition:.2s;}
+  .btn:hover{transform:translateY(-3px);box-shadow:0 0 38px rgba(0,240,255,.85);filter:brightness(1.1);}
+  .btn.pink{background:linear-gradient(135deg,var(--pink),#ff7aa8);color:#1a0410;box-shadow:0 0 22px rgba(255,42,109,.4);}
+  .btn.pink:hover{box-shadow:0 0 38px rgba(255,42,109,.8);}
+  .btn.ghost{background:transparent;color:#9fb6d8;border:1px solid #3a4a68;box-shadow:none;}
+  .btn.ghost:hover{color:#fff;border-color:#7f96bd;box-shadow:none;}
+  .actions{margin-top:26px;display:flex;gap:14px;flex-wrap:wrap;justify-content:center;}
+  .tips{margin-top:26px;font-size:11px;color:#7f96bd;letter-spacing:1px;line-height:1.8;}
+  .tips span{color:var(--cyan);}
+
+  /* 关卡标题条 */
+  .lvHead{font-size:12px;letter-spacing:5px;color:var(--pink);margin-bottom:6px;}
+  .lvTitle{font-size:34px;font-weight:800;letter-spacing:4px;color:#eaf6ff;margin-bottom:14px;}
+  .lvDesc{max-width:660px;font-size:13px;line-height:1.8;color:#aebdd8;margin-bottom:20px;}
+  .lvDesc em{color:var(--yellow);font-style:normal;}
+
+  /* 关卡1 底部提示 */
+  #l1hint{position:absolute;bottom:14px;left:0;right:0;z-index:14;text-align:center;font-size:12px;
+    color:#9fb6d8;letter-spacing:1px;text-shadow:0 0 8px #000;}
+  #l1hint b{color:var(--cyan);}
+
+  /* 解码盘 */
+  #pad{display:grid;grid-template-columns:repeat(3,74px);grid-template-columns:repeat(3,74px);gap:10px;margin:6px 0 16px;}
+  .sym{width:74px;height:74px;display:flex;align-items:center;justify-content:center;font-size:32px;
+    border:1px solid rgba(0,240,255,.35);background:rgba(8,14,34,.8);color:#cfe9ff;cursor:pointer;
+    transition:.12s;user-select:none;}
+  .sym:hover{border-color:var(--cyan);box-shadow:0 0 16px rgba(0,240,255,.4);}
+  .sym.show{background:var(--cyan);color:#04121a;box-shadow:0 0 26px var(--cyan);transform:scale(1.06);}
+  .sym.good{background:var(--green);color:#04121a;box-shadow:0 0 22px var(--green);}
+  .sym.bad{background:var(--pink);color:#fff;box-shadow:0 0 22px var(--pink);}
+  .roundInfo{font-size:12px;color:var(--cyan);letter-spacing:2px;margin-bottom:10px;}
+  .msg{font-size:13px;color:var(--yellow);height:20px;margin-bottom:6px;letter-spacing:1px;}
+
+  /* 定位盘 */
+  #grid{display:grid;grid-template-columns:repeat(5,56px);gap:7px;margin:6px 0 16px;}
+  .cell{width:56px;height:56px;border:1px solid rgba(177,74,237,.45);background:rgba(12,8,30,.85);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;
+    cursor:pointer;transition:.15s;color:#cfe9ff;}
+  .cell:hover{border-color:var(--pink);box-shadow:0 0 14px rgba(255,42,109,.4);}
+  .cell small{font-size:9px;margin-top:2px;opacity:.85;}
+  .probeInfo{font-size:12px;color:var(--cyan);letter-spacing:2px;margin-bottom:10px;}
+
+  /* 弹窗 */
+  #modalBox{max-width:640px;border:1px solid rgba(0,240,255,.4);background:rgba(8,12,32,.94);
+    padding:30px 38px;box-shadow:0 0 50px rgba(0,240,255,.2);}
+  #modalBox h2{font-size:30px;letter-spacing:4px;margin-bottom:14px;color:var(--cyan);}
+  #modalBox h2.lose{color:var(--pink);}
+  #modalBox p{font-size:13px;line-height:1.9;color:#b9c9e4;margin-bottom:20px;}
+  #modalBox .ending{color:var(--yellow);}
+  #modalBox .actions{justify-content:center;}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="bgCanvas" width="1000" height="640"></canvas>
+    <canvas id="gameCanvas" width="1000" height="640" class="hidden"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div class="cell"><span class="lab">完整度</span><div class="bar"><i id="barHp" style="background:var(--green)"></i></div><span id="txtHp">100</span></div>
+      <div class="cell"><span class="lab">追踪热度</span><div class="bar"><i id="barHeat" style="background:var(--pink)"></i></div><span id="txtHeat">0%</span></div>
+      <div class="cell"><span class="lab">碎片</span><span id="txtFrag" style="color:var(--yellow)">0</span></div>
+      <div class="stageName" id="stageName">STAGE 1/3</div>
+    </div>
+
+    <!-- 首页 -->
+    <div id="home" class="overlay">
+      <div class="sys"><span>◈ STELLAR//DUST v1.0</span><span class="right"><i class="dot"></i>TYRANNI NET：追踪中 · NODE_07</span></div>
+      <div class="kicker">CYBER · RPG　/　赛博朋克角色扮演</div>
+      <div class="title" data-text="繁星若尘">繁星若尘</div>
+      <div class="en">NEON EXILE</div>
+      <div class="brief">银河旧秩序崩解，<b>泰兰尼网络</b>以全视 AI 统治霓虹都市。你是被抹名的解码者，循着父亲留下的加密腕表，穿越天罗地网、潜入意识黑区，寻找反抗者的坐标——<b>自由，从来不是被给予的，是被解码出来的。</b></div>
+      <div class="actions">
+        <button class="btn" id="btnStart">▶ 开始逃亡</button>
+        <button class="btn ghost" id="btnHow">玩法说明</button>
+      </div>
+      <div class="tips"><span>类型</span> 潜行 · 解码 · 抉择 RPG　│　<span>操作</span> 键盘 WASD/方向键 + 鼠标点击　│　<span>风格</span> 赛博朋克霓虹</div>
+    </div>
+
+    <!-- 关卡1 提示 -->
+    <div id="l1hint" class="hidden">使用 <b>WASD / 方向键</b> 移动 · 避开监控红色扇形视野 · 抵达 <b style="color:var(--green)">绿色出口</b> 收集腕表碎片</div>
+
+    <!-- 关卡2 解码 -->
+    <div id="decode" class="overlay hidden">
+      <div class="lvHead">STAGE 02 // 关键要素 · 心灵乐师</div>
+      <div class="lvTitle">心灵乐师</div>
+      <div class="lvDesc">脑机黑客向你发送了一段<em>神经序列</em>。记住符号闪现的顺序，再依次点击复现。三轮通过即可取得意识密钥；点错将损失完整度。</div>
+      <div class="roundInfo" id="dRound">ROUND 1 / 3　·　序列长度 3</div>
+      <div class="msg" id="dMsg">准备接收信号…</div>
+      <div id="pad"></div>
+      <button class="btn ghost" id="btnL2Ready" style="display:none">开始接收序列</button>
+    </div>
+
+    <!-- 关卡3 定位 -->
+    <div id="locate" class="overlay hidden">
+      <div class="lvHead">STAGE 03 // 结局目标 · 在那里！</div>
+      <div class="lvTitle">在那里！</div>
+      <div class="lvDesc">反抗基地的坐标藏在 <em>5×5 数据网格</em> 中。点击格子探测信号强度（越红越近），在探测次数耗尽前锁定坐标。</div>
+      <div class="probeInfo" id="lProbe">剩余探测：8</div>
+      <div class="msg" id="lMsg">等待首次探测…</div>
+      <div id="grid"></div>
+    </div>
+
+    <!-- 弹窗 -->
+    <div id="modal" class="overlay hidden">
+      <div id="modalBox">
+        <h2 id="mTitle">结局</h2>
+        <p id="mText"></p>
+        <div class="actions"><button class="btn" id="btnRestart">↻ 重新开始</button></div>
+      </div>
+    </div>
+
+    <div class="scanlines"></div>
+  </div>
+</div>
+
+<script>
+/* ==================== 音频模块 ==================== */
+let AC=null;
+function initAudio(){
+  if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+  if(AC&&AC.state==='suspended') AC.resume();
+}
+function tone(freq,dur,type,vol){
+  if(!AC)return;
+  try{
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.type=type||'square'; o.frequency.value=freq; o.connect(g); g.connect(AC.destination);
+    g.gain.setValueAtTime(vol||0.05,AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+dur);
+    o.start(); o.stop(AC.currentTime+dur);
+  }catch(e){}
+}
+const sfx={
+  click:()=>tone(660,0.06,'square',0.035),
+  ok:()=>{tone(523,0.09,'sine',0.06);setTimeout(()=>tone(784,0.13,'sine',0.06),85)},
+  err:()=>tone(140,0.22,'sawtooth',0.05),
+  alarm:()=>tone(200,0.12,'square',0.035),
+  win:()=>{[523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,0.2,'sine',0.06),i*130))},
+  lose:()=>{[330,262,196].forEach((f,i)=>setTimeout(()=>tone(f,0.28,'sawtooth',0.05),i*180))}
+};
+
+/* ==================== 视口缩放 ==================== */
+function fit(){
+  const w=innerWidth,h=innerHeight,s=Math.min(w/1020,h/660);
+  document.getElementById('wrap').style.transform='scale('+s+')';
+}
+addEventListener('resize',fit); fit();
+
+/* ==================== 全局状态 ==================== */
+const S={scene:'home',hp:100,heat:0,frag:0,stage:0};
+const $=id=>document.getElementById(id);
+function show(id){$(id).classList.remove('hidden');}
+function hide(id){$(id).classList.add('hidden');}
+function updateHUD(){
+  $('barHp').style.width=Math.max(0,S.hp)+'%';
+  $('txtHp').textContent=Math.max(0,Math.round(S.hp));
+  $('barHeat').style.width=Math.max(0,Math.min(100,S.heat))+'%';
+  $('txtHeat').textContent=Math.round(S.heat)+'%';
+  $('txtFrag').textContent=S.frag;
+  const names=['','天罗地网','心灵乐师','在那里！'];
+  $('stageName').textContent='STAGE '+S.stage+'/3 · '+names[S.stage];
+}
+
+/* ==================== 背景星空 ==================== */
+const bg=$('bgCanvas'),bx=bg.getContext('2d');
+let stars=[];
+for(let i=0;i<110;i++) stars.push({x:Math.random()*1000,y:Math.random()*640,
+  r:Math.random()*1.5+0.3,sp:Math.random()*0.35+0.08,ph:Math.random()*6});
+function drawBg(t){
+  bx.clearRect(0,0,1000,640);
+  bx.fillStyle='#05060f'; bx.fillRect(0,0,1000,640);
+  stars.forEach(s=>{
+    s.y+=s.sp; if(s.y>640)s.y=0;
+    bx.globalAlpha=0.2+Math.abs(Math.sin(t*0.001+s.ph))*0.55;
+    bx.fillStyle=Math.random()>0.9?'#ff2a6d':'#00f0ff';
+    bx.beginPath(); bx.arc(s.x,s.y,s.r,0,7); bx.fill();
+  });
+  bx.globalAlpha=1;
+}
+
+/* ==================== 关卡1：天罗地网（潜行） ==================== */
+const gc=$('gameCanvas'),g=gc.getContext('2d');
+const L1={
+  player:{x:70,y:560,r:11,sp:190},
+  walls:[], cams:[], exit:{x:905,y:55,w:70,h:70}, keys:{}, done:false, alarmT:0,
+  init(){
+    this.walls=[
+      {x:0,y:0,w:1000,h:28},{x:0,y:612,w:1000,h:28},
+      {x:0,y:0,w:28,h:640},{x:972,y:0,w:28,h:640},
+      {x:180,y:120,w:28,h:300},{x:180,y:120,w:250,h:28},
+      {x:430,y:300,w:28,h:312},{x:560,y:120,w:28,h:220},
+      {x:560,y:120,w:230,h:28},{x:740,y:300,w:230,h:28},
+      {x:300,y:470,w:250,h:26}
+    ];
+    this.cams=[
+      {x:380,y:80,base:1.1,sw:0.9,range:210,fov:1.0,sp:0.9,ph:0},
+      {x:660,y:250,base:2.6,sw:1.0,range:200,fov:1.0,sp:0.75,ph:1.5},
+      {x:300,y:560,base:-0.3,sw:0.8,range:190,fov:0.95,sp:1.05,ph:0.7},
+      {x:860,y:470,base:3.5,sw:0.7,range:200,fov:1.0,sp:0.8,ph:2.2}
+    ];
+    this.player.x=70;this.player.y=560;this.keys={};this.done=false;this.alarmT=0;
+  },
+  hitWall(nx,ny){
+    const p=this.player;
+    for(const w of this.walls){
+      if(nx+p.r>w.x&&nx-p.r<w.x+w.w&&ny+p.r>w.y&&ny-p.r<w.y+w.h) return true;
+    }
+    return false;
+  },
+  seen(cam,t){
+    const p=this.player;
+    const dx=p.x-cam.x,dy=p.y-cam.y,dist=Math.hypot(dx,dy);
+    if(dist>cam.range) return false;
+    const ang=Math.atan2(dy,dx);
+    const diff=Math.atan2(Math.sin(ang-cam.angle),Math.cos(ang-cam.angle));
+    return Math.abs(diff)<cam.fov/2;
+  },
+  update(dt,t){
+    if(this.done||S.scene!=='l1')return;
+    const p=this.player; let vx=0,vy=0;
+    if(this.keys['arrowleft']||this.keys['a'])vx=-1;
+    if(this.keys['arrowright']||this.keys['d'])vx=1;
+    if(this.keys['arrowup']||this.keys['w'])vy=-1;
+    if(this.keys['arrowdown']||this.keys['s'])vy=1;
+    if(vx&&vy){vx*=0.707;vy*=0.707;}
+    const nx=p.x+vx*p.sp*dt, ny=p.y+vy*p.sp*dt;
+    if(!this.hitWall(nx,p.y))p.x=nx;
+    if(!this.hitWall(p.x,ny))p.y=ny;
+
+    let detected=false;
+    for(const c of this.cams){
+      c.angle=c.base+Math.sin(t*0.001*c.sp+c.ph)*c.sw;
+      if(this.seen(c,t)) detected=true;
+    }
+    if(detected){
+      S.heat+=42*dt; this.alarmT=0.25; if(Math.random()<0.08)sfx.alarm();
+    }else{
+      S.heat-=22*dt; this.alarmT=Math.max(0,this.alarmT-dt);
+    }
+    S.heat=Math.max(0,Math.min(100,S.heat));
+    updateHUD();
+    if(S.heat>=100){ fail('追踪热度饱和','无人机的红色锁定框在你身上合拢。泰兰尼网络的密探抵达，你的信号被彻底抹除。'); return; }
+    // 到达出口
+    if(p.x>this.exit.x&&p.x<this.exit.x+this.exit.w&&p.y>this.exit.y&&p.y<this.exit.y+this.exit.h){
+      S.frag+=1; sfx.win(); this.done=true;
+      setTimeout(()=>gotoStage(2),450);
+    }
+  },
+  draw(t){
+    g.clearRect(0,0,1000,640);
+    g.fillStyle='#050a18';g.fillRect(0,0,1000,640);
+    // 网格
+    g.strokeStyle='rgba(0,240,255,.06)';g.lineWidth=1;
+    for(let x=0;x<1000;x+=40){g.beginPath();g.moveTo(x,0);g.lineTo(x,640);g.stroke();}
+    for(let y=0;y<640;y+=40){g.beginPath();g.moveTo(0,y);g.lineTo(1000,y);g.stroke();}
+    // 墙
+    for(const w of this.walls){
+      g.fillStyle='rgba(177,74,237,.18)';g.fillRect(w.x,w.y,w.w,w.h);
+      g.strokeStyle='rgba(177,74,237,.7)';g.strokeRect(w.x+.5,w.y+.5,w.w-1,w.h-1);
+    }
+    // 出口
+    const e=this.exit;
+    g.shadowColor='#39ff88';g.shadowBlur=22;g.fillStyle='rgba(57,255,136,.28)';g.fillRect(e.x,e.y,e.w,e.h);
+    g.shadowBlur=0;g.strokeStyle='#39ff88';g.lineWidth=2;g.strokeRect(e.x,e.y,e.w,e.h);
+    g.fillStyle='#39ff88';g.font='12px monospace';g.textAlign='center';g.fillText('EXIT',e.x+e.w/2,e.y+e.h/2+4);
+    // 摄像头视野 + 本体
+    for(const c of this.cams){
+      const detected=this.seen(c,t);
+      g.save();g.translate(c.x,c.y);
+      g.beginPath();g.moveTo(0,0);
+      g.arc(0,0,c.range,c.angle-c.fov/2,c.angle+c.fov/2);
+      g.closePath();
+      const grd=g.createRadialGradient(0,0,0,0,0,c.range);
+      if(detected){grd.addColorStop(0,'rgba(255,42,109,.35)');grd.addColorStop(1,'rgba(255,42,109,0)');}
+      else{grd.addColorStop(0,'rgba(0,240,255,.16)');grd.addColorStop(1,'rgba(0,240,255,0)');}
+      g.fillStyle=grd;g.fill();
+      g.restore();
+      g.shadowColor=detected?'#ff2a6d':'#00f0ff';g.shadowBlur=12;
+      g.fillStyle=detected?'#ff2a6d':'#00f0ff';
+      g.beginPath();g.arc(c.x,c.y,8,0,7);g.fill();g.shadowBlur=0;
+      g.strokeStyle=detected?'#ff2a6d':'#00f0ff';g.lineWidth=2;g.beginPath();
+      g.moveTo(c.x,c.y);g.lineTo(c.x+Math.cos(c.angle)*20,c.y+Math.sin(c.angle)*20);g.stroke();
+    }
+    // 玩家
+    const p=this.player,alert=this.alarmT>0;
+    g.shadowColor=alert?'#ff2a6d':'#00f0ff';g.shadowBlur=18;
+    g.fillStyle=alert?'#ff2a6d':'#00f0ff';
+    g.beginPath();g.arc(p.x,p.y,p.r,0,7);g.fill();g.shadowBlur=0;
+    g.strokeStyle='#fff';g.lineWidth=1;g.beginPath();g.arc(p.x,p.y,p.r+3,0,7);g.stroke();
+  }
+};
+addEventListener('keydown',e=>{ L1.keys[e.key.toLowerCase()]=true; if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault(); });
+addEventListener('keyup',e=>{ L1.keys[e.key.toLowerCase()]=false; });
+
+/* ==================== 关卡2：心灵乐师（解码） ==================== */
+const SYMS=['◆','●','▲','■','★','⬢','◈','▼','✦'];
+const L2={
+  pad:[],round:0,seq:[],input:0,phase:'idle',timers:[],
+  init(){
+    this.round=0;this.clearTimers();
+    const pad=$('pad');pad.innerHTML='';
+    this.pad=[];
+    SYMS.forEach((s,i)=>{
+      const d=document.createElement('div');d.className='sym';d.textContent=s;d.dataset.i=i;
+      d.addEventListener('click',()=>this.press(i));pad.appendChild(d);this.pad.push(d);
+    });
+    this.startRound();
+  },
+  clearTimers(){this.timers.forEach(t=>clearTimeout(t));this.timers=[];},
+  startRound(){
+    this.clearTimers();
+    const len=3+this.round;
+    this.seq=Array.from({length:len},()=>Math.floor(Math.random()*9));
+    this.input=0;this.phase='showing';
+    $('dRound').textContent='ROUND '+(this.round+1)+' / 3　·　序列长度 '+len;
+    $('dMsg').textContent='▲ 正在接收神经序列，请记忆…';
+    this.pad.forEach(p=>p.classList.remove('show','good','bad'));
+    this.seq.forEach((idx,k)=>{
+      this.timers.push(setTimeout(()=>{
+        if(this.phase!=='showing')return;
+        this.pad[idx].classList.add('show');
+        this.timers.push(setTimeout(()=>this.pad[idx].classList.remove('show'),330));
+      },700+k*560));
+    });
+    this.timers.push(setTimeout(()=>{
+      if(this.phase!=='showing')return;
+      this.phase='input'; $('dMsg').textContent='● 轮到你了：按顺序点击 '+len+' 个符号';
+    },700+len*560+120));
+  },
+  press(i){
+    if(this.phase!=='input')return;
+    if(i===this.seq[this.input]){
+      this.pad[i].classList.add('good');sfx.ok();this.input++;
+      setTimeout(()=>this.pad[i].classList.remove('good'),260);
+      if(this.input>=this.seq.length){
+        this.phase='transition';$('dMsg').textContent='✓ 序列匹配成功';
+        this.timers.push(setTimeout(()=>{
+          this.round++;
+          if(this.round>=3){ sfx.win();S.frag+=1;updateHUD();setTimeout(()=>gotoStage(3),400); }
+          else this.startRound();
+        },700));
+      }
+    }else{
+      this.phase='transition';this.pad[i].classList.add('bad');sfx.err();
+      $('dMsg').textContent='✗ 信号错乱，完整度 -25';
+      S.hp-=25;updateHUD();
+      this.timers.push(setTimeout(()=>{
+        this.pad[i].classList.remove('bad');
+        if(S.hp<=0){ fail('意识被同化','独裁者的意识洪流冲垮了你的神经防火墙。你在霓虹中失去了自我，成为网络里一缕沉默的数据。'); }
+        else this.startRound();
+      },700));
+    }
+  }
+};
+
+/* ==================== 关卡3：在那里！（定位+抉择） ==================== */
+const L3={
+  target:{r:0,c:0},left:8,probeDone:null,
+  init(){
+    $('grid').innerHTML='';this.target={r:Math.floor(Math.random()*5),c:Math.floor(Math.random()*5)};
+    this.left=8; this.probeDone=new Set();
+    $('lProbe').textContent='剩余探测：'+this.left;
+    $('lMsg').textContent='等待首次探测…';
+    for(let r=0;r<5;r++)for(let c=0;c<5;c++){
+      const d=document.createElement('div');d.className='cell';d.dataset.r=r;d.dataset.c=c;
+      d.innerHTML='·<small>'+(r+1)+'-'+(c+1)+'</small>';
+      d.addEventListener('click',()=>this.probe(r,c,d));$('grid').appendChild(d);
+    }
+  },
+  probe(r,c,el){
+    const key=r+'-'+c;
+    if(this.probeDone.has(key)||this.left<=0||S.scene!=='l3')return;
+    this.probeDone.add(key);this.left--;
+    $('lProbe').textContent='剩余探测：'+this.left;
+    if(r===this.target.r&&c===this.target.c){ sfx.win(); this.finish(); return; }
+    const dist=Math.max(Math.abs(r-this.target.r),Math.abs(c-this.target.c));
+    let label,color;
+    if(dist===1){label='极近';color='#ff2a6d';}
+    else if(dist===2){label='近';color='#ff8c42';}
+    else if(dist===3){label='中';color:'#ffe600';}
+    else{label='远';color:'#3b82f6';}
+    el.style.borderColor=color;el.style.background=color+'33';
+    el.innerHTML=label+'<small>'+dist+'</small>';
+    $('lMsg').textContent='信号强度：'+label+'（探测机会 -1）';
+    sfx.click();
+    if(this.left<=0){ sfx.lose(); fail('信号丢失','探测阵列耗尽能量。反抗基地的坐标湮灭在数据 noise 中，你与自由擦肩而过。'); }
+  },
+  finish(){
+    S.frag+=1;updateHUD();
+    showModal('坐标已锁定',
+      '你锁定了反抗基地的坐标——那颗未被驯服的星。<br><br>'+
+      '<span class="ending">终局抉择：</span>泰兰尼网络的核心已向你敞开。你要<span class="ending">推翻</span>它，让银河重回众星自治；还是<span class="ending">接管</span>它，以铁腕换取秩序？<br><br>'+
+      '（完整度 '+Math.max(0,Math.round(S.hp))+'% · 数据碎片 '+S.frag+'）',true);
+  }
+};
+
+/* ==================== 场景切换 ==================== */
+function gotoStage(n){
+  hide('home');hide('decode');hide('locate');hide('l1hint');
+  S.stage=n;updateHUD();show('hud');
+  if(n===1){
+    S.scene='l1';show('gameCanvas');show('l1hint');L1.init();
+  }else if(n===2){
+    S.scene='l2';hide('gameCanvas');show('decode');L2.init();
+  }else if(n===3){
+    S.scene='l3';hide('gameCanvas');show('locate');L3.init();
+  }
+}
+function startGame(){
+  initAudio();sfx.click();
+  S.hp=100;S.heat=0;S.frag=0;S.stage=0;
+  hide('modal');hide('home');hide('decode');hide('locate');hide('l1hint');
+  gotoStage(1);
+}
+function fail(title,text){
+  if(S.scene==='over')return;
+  S.scene='over';sfx.lose();
+  hide('hud');hide('gameCanvas');hide('l1hint');hide('decode');hide('locate');
+  const h=$('mTitle');h.textContent=title;h.classList.add('lose');
+  $('mText').innerHTML=text+'<br><br><span class="ending">任务失败 · 信号中断</span>';
+  show('modal');
+}
+function showModal(title,text,isWin){
+  S.scene='over';
+  hide('hud');hide('gameCanvas');hide('l1hint');hide('decode');hide('locate');
+  const h=$('mTitle');h.textContent=title;h.classList.toggle('lose',!isWin);
+  if(isWin){
+    const ending = (S.hp>=75 && S.frag>=3)
+      ? '<br><br><span class="ending">【隐藏结局·繁星】</span>你带着全部线索与完好意识，既未推翻也未接管，而是将网络的全视之眼转向自身——银河第一次，拥有了真正的自由意志。'
+      : '<br><br><span class="ending">【结局达成】</span>你的选择写入了新的银河档案。星尘落定，霓虹渐熄，而反抗的种子已经发芽。';
+    $('mText').innerHTML=text+ending;
+  }else $('mText').innerHTML=text;
+  show('modal');
+}
+
+/* ==================== 按钮绑定 ==================== */
+$('btnStart').addEventListener('click',startGame);
+$('btnHow').addEventListener('click',()=>{
+  initAudio();sfx.click();
+  const h=$('mTitle');h.textContent='玩法说明';h.classList.remove('lose');
+  $('mText').innerHTML=
+    '<b>第一关 · 天罗地网</b>：WASD / 方向键移动，避开监控红色视野，抵达绿色出口。被持续发现会使追踪热度上升，满值即失败。<br><br>'+
+    '<b>第二关 · 心灵乐师</b>：记住符号闪现顺序并依次点击，三轮通过。点错损失完整度 25，归零即失败。<br><br>'+
+    '<b>第三关 · 在那里！</b>：在 5×5 网格中探测信号（越红越近），8 次内锁定坐标并做出终局抉择。<br><br>'+
+    '<span class="ending">完整度越高、碎片越多，越可能触发隐藏结局。</span>';
+  S.prevScene=S.scene;S.scene='over';show('modal');
+});
+$('btnRestart').addEventListener('click',()=>{ sfx.click();hide('modal');startGame(); });
+
+/* ==================== 主循环 ==================== */
+let last=performance.now();
+function loop(t){
+  const dt=Math.min((t-last)/1000,0.05);last=t;
+  drawBg(t);
+  if(S.scene==='l1'){ L1.update(dt,t); if(S.scene==='l1')L1.draw(t); }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
